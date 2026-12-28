@@ -243,7 +243,7 @@
 
   <!-- Quatrième défi : poser devant la caméra avec des objets de l'appartement -->
   <section id="défi_4" hidden>
-    <h1>Quatrième et dernier défi !</h1>
+    <h1>Quatrième défi !</h1>
     <p>Pour me prouver que tu es digne d'être ma valentine, tu vas devoir fouiller ton appartement !</p>
     <p>Place-toi devant ta caméra avec chaque objet que je te demande, puis clique sur « Photo ! ».</p>
     <p>(Les photos restent sur ton ordinateur, promis… muahahaha)</p>
@@ -256,6 +256,20 @@
       <button id="photo">📸 Photo !</button>
       <div id="galerie"></div>
     </div>
+  </section>
+
+  <!-- Cinquième défi : c'est moi qui valide -->
+  <section id="défi_5" data-pause-chrono hidden>
+    <h1>Cinquième et dernier défi !</h1>
+    <p>Pour ce dernier défi, c'est moi, ton maître suprême, qui vais juger ta prestation !</p>
+    <p>Envoie-moi un message vocal où tu me chantes une chanson d'amour. Au moins 10 secondes, et avec le cœur !</p>
+    <p>Bonne nouvelle : pendant ce défi, le chrono est en pause. Je ne suis pas un monstre… enfin, pas complètement.</p>
+    <p>Si ta prestation me plaît, je t'enverrai un code secret. Tape-le ici :</p>
+    <form id="form-code" autocomplete="off">
+      <input id="code" type="text" aria-label="Code secret">
+      <button>Valider</button>
+    </form>
+    <p id="message-code"></p>
   </section>
 
   <!-- Page affichée quand le chrono arrive à zéro -->
@@ -317,9 +331,14 @@
     async function afficher(id) {
       clearTimeout(minuteur);
       document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
-      if (id.startsWith(PREFIXE_DEFI) && !chronoEnMarche()) lancerChrono();
-      if (id === PAGE_FINALE) figerChrono();
       const page = document.getElementById(id);
+      if (id.startsWith(PREFIXE_DEFI)) {
+        if (!chronoEnMarche()) lancerChrono();
+        // Un défi avec l'attribut data-pause-chrono met le chrono en pause
+        if (page.hasAttribute('data-pause-chrono')) mettreEnPauseChrono();
+        else reprendreChrono();
+      }
+      if (id === PAGE_FINALE) figerChrono();
       if (page.dataset.ecrite) {
         page.scrollIntoView({ block: 'end' });
       } else {
@@ -339,6 +358,8 @@
     // Toute section dont l'id commence par PREFIXE_DEFI est un défi chronométré :
     // pour ajouter un défi, il suffit de créer une section <section id="défi_4" hidden>.
     // Le chrono démarre au premier défi affiché et se fige en arrivant sur PAGE_FINALE.
+    // Un défi avec l'attribut data-pause-chrono (<section id="défi_5" data-pause-chrono hidden>)
+    // met le chrono en pause tant qu'elle est dessus.
     const TEMPS_TOTAL = 5 * 60 * 1000; // temps pour finir tous les défis, en millisecondes (5 minutes)
     const ALERTE = 30 * 1000;          // le chrono clignote quand il reste moins de 30 secondes
     const PREFIXE_DEFI = 'défi';
@@ -350,8 +371,9 @@
 
     const affichageChrono = document.getElementById('chrono');
     let finChrono, intervalleChrono = null;
+    let resteEnPause = null; // temps restant quand le chrono est en pause
 
-    const chronoEnMarche = () => intervalleChrono !== null;
+    const chronoEnMarche = () => intervalleChrono !== null || resteEnPause !== null;
 
     function formaterTemps(ms) {
       const secondes = Math.ceil(ms / 1000);
@@ -368,6 +390,7 @@
     }
 
     function lancerChrono() {
+      resteEnPause = null;
       finChrono = Date.now() + TEMPS_TOTAL;
       affichageChrono.hidden = false;
       intervalleChrono = setInterval(majChrono, 200);
@@ -375,9 +398,29 @@
     }
 
     function figerChrono() {
+      const reste = resteEnPause ?? Math.max(0, finChrono - Date.now());
       clearInterval(intervalleChrono);
       intervalleChrono = null;
+      resteEnPause = null;
+      affichageChrono.textContent = '⏱ ' + formaterTemps(reste);
       affichageChrono.classList.remove('urgent');
+    }
+
+    function mettreEnPauseChrono() {
+      if (intervalleChrono === null) return;
+      resteEnPause = Math.max(0, finChrono - Date.now());
+      clearInterval(intervalleChrono);
+      intervalleChrono = null;
+      affichageChrono.textContent = '⏸ ' + formaterTemps(resteEnPause);
+      affichageChrono.classList.remove('urgent');
+    }
+
+    function reprendreChrono() {
+      if (resteEnPause === null) return;
+      finChrono = Date.now() + resteEnPause;
+      resteEnPause = null;
+      intervalleChrono = setInterval(majChrono, 200);
+      majChrono();
     }
 
     function tempsEcoule() {
@@ -630,7 +673,50 @@
       boutonPhoto.hidden = true;
       video.hidden = true;
       eteindreCamera();
-      setTimeout(() => { if (!defi4.hidden) afficher(PAGE_FINALE); }, 2500);
+      setTimeout(() => { if (!defi4.hidden) afficher('défi_5'); }, 2500);
+    });
+
+    // Cinquième défi (code secret) : le code n'est pas écrit en clair dans la page,
+    // seulement son « empreinte », pour qu'elle ne puisse pas le trouver en fouillant le code.
+    // Code actuel : « dragonne » (majuscules, accents et espaces autour ne comptent pas).
+    // Pour changer de code : ouvre la page, appuie sur F12, onglet « Console », tape
+    //   hacher('ton nouveau code').then(console.log)
+    // puis colle le résultat à la place de l'empreinte ci-dessous.
+    const EMPREINTE_CODE = '7749ac4a9d09d222e5bfde3b3354377b5d018098586bc438a3902dfaa1089271';
+    const MESSAGES_CODE = [
+      'Mauvais code ! Tu essaies de me pirater, moi, le roi des hackers ?',
+      'Toujours faux ! Rumba commence à avoir faim…',
+      "Raté ! Attends que je t'envoie le vrai code, petite tricheuse !",
+    ];
+    let erreursCode = 0;
+
+    async function hacher(texte) {
+      const octets = new TextEncoder().encode(simplifier(texte));
+      const empreinte = await crypto.subtle.digest('SHA-256', octets);
+      return [...new Uint8Array(empreinte)].map(o => o.toString(16).padStart(2, '0')).join('');
+    }
+
+    reinitialisations.push(() => {
+      erreursCode = 0;
+      document.getElementById('code').value = '';
+      document.getElementById('message-code').textContent = '';
+    });
+
+    document.getElementById('form-code').addEventListener('submit', async e => {
+      e.preventDefault();
+      const champ = document.getElementById('code');
+      const message = document.getElementById('message-code');
+      if (!champ.value.trim()) return;
+      if (await hacher(champ.value) === EMPREINTE_CODE) {
+        afficher(PAGE_FINALE);
+        return;
+      }
+      message.textContent = MESSAGES_CODE[erreursCode++ % MESSAGES_CODE.length];
+      champ.value = '';
+      champ.classList.remove('secoue');
+      void champ.offsetWidth; // relance l'animation
+      champ.classList.add('secoue');
+      champ.focus();
     });
 
     // Au clic sur l'image : plein écran, puis la page s'affiche et s'écrit

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Validation des défis</title>
+  <style>
+    body {
+      background-color: black;
+      color: limegreen;
+      font-family: courier;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+    h1 { color: rgb(8, 121, 0); }
+    button {
+      font: inherit;
+      font-size: 22px;
+      color: inherit;
+      background: none;
+      border: 1px solid currentColor;
+      padding: 16px 24px;
+      margin: 8px 4px;
+      cursor: pointer;
+    }
+    button:hover { background-color: limegreen; color: black; }
+    button:disabled { opacity: 0.4; cursor: wait; }
+    #etat { font-size: 20px; }
+    #etat.alerte { animation: clignote 1s steps(1) infinite; }
+    @keyframes clignote { 50% { opacity: 0.3; } }
+    #historique { padding-left: 20px; }
+  </style>
+  <!-- Bibliothèque pour communiquer en direct avec sa page -->
+  <script src="https://unpkg.com/mqtt@5.18.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <h1>Validation des défis</h1>
+  <p id="connexion">Connexion…</p>
+  <p id="etat">Pas encore de nouvelles de Quitterie.</p>
+
+  <button id="valider">✅ Valider</button>
+  <button id="refuser">❌ Refuser</button>
+  <p id="retour"></p>
+
+  <h2>Historique</h2>
+  <ul id="historique"></ul>
+
+  <script>
+    // SERVEUR et CANAL doivent être EXACTEMENT les mêmes que dans sa page
+    const SERVEUR = 'wss://broker.emqx.io:8084/mqtt';
+    const CANAL = 'valentine-f2e2136893f964a0';
+    const SUJET_VERDICT = CANAL + '/verdict';
+    const SUJET_ATTENTE = CANAL + '/attente';
+
+    const connexion = document.getElementById('connexion');
+    const etat = document.getElementById('etat');
+    const retour = document.getElementById('retour');
+    const historique = document.getElementById('historique');
+    const boutons = [document.getElementById('valider'), document.getElementById('refuser')];
+
+    const maintenant = () => new Date()
+      .toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    function noter(texte) {
+      const ligne = document.createElement('li');
+      ligne.textContent = `${maintenant()} : ${texte}`;
+      historique.prepend(ligne);
+    }
+
+    if (typeof mqtt === 'undefined') {
+      connexion.textContent = 'Impossible de charger la page, vérifie ta connexion et recharge.';
+      boutons.forEach(b => b.disabled = true);
+      throw new Error('mqtt.js non chargé');
+    }
+
+    const client = mqtt.connect(SERVEUR, { reconnectPeriod: 2000 });
+    client.on('connect', () => {
+      connexion.textContent = 'Connecté ✅';
+      client.subscribe([SUJET_ATTENTE, SUJET_VERDICT], { qos: 1 });
+    });
+    client.on('reconnect', () => connexion.textContent = 'Connexion perdue, reconnexion en cours…');
+    client.on('offline', () => connexion.textContent = 'Hors ligne, reconnexion dès que possible…');
+
+    client.on('message', (sujet, contenu) => {
+      const texte = contenu.toString();
+      if (sujet === SUJET_ATTENTE) {
+        noter(texte);
+        etat.textContent = `⏳ ${texte} (${maintenant()})`;
+        etat.classList.add('alerte');
+        navigator.vibrate?.([300, 100, 300]);
+      } else if (sujet === SUJET_VERDICT) {
+        noter(texte === 'valide' ? 'tu as validé ✅' : 'tu as refusé ❌');
+        etat.textContent = texte === 'valide'
+          ? 'Défi validé, elle passe à la page finale.'
+          : 'Refusé, elle doit recommencer.';
+        etat.classList.remove('alerte');
+      }
+    });
+
+    function envoyer(verdict) {
+      if (!client.connected) {
+        retour.textContent = "Pas connecté pour l'instant, attends que « Connecté ✅ » s'affiche.";
+        return;
+      }
+      boutons.forEach(b => b.disabled = true);
+      retour.textContent = 'Envoi…';
+      client.publish(SUJET_VERDICT, verdict, { qos: 1 }, erreur => {
+        retour.textContent = erreur ? "Échec de l'envoi, réessaie." : 'Envoyé !';
+        boutons.forEach(b => b.disabled = false);
+      });
+    }
+
+    boutons[0].addEventListener('click', () => envoyer('valide'));
+    boutons[1].addEventListener('click', () => envoyer('refuse'));
+  </script>
+</body>
+</html>
