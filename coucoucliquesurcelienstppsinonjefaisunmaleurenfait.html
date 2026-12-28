@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="fr">
+    
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ma page</title>
+  <!-- Styles pour la page -->
+  <style>
+    body {
+  background-color: black;
+  color: limegreen;
+  font-family: sans-serif;
+  max-width: 700px;
+  margin: 40px auto;
+}
+    body { font-family: courier; max-width: 700px; margin: 40px auto; }
+    h1 { color: rgb(8, 121, 0); }
+    a { color: limegreen; }
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 1px solid currentColor;
+      padding: 8px 16px;
+      margin: 8px 4px;
+      cursor: pointer;
+    }
+    section button:hover { background-color: limegreen !important; color: black; }
+    p { white-space: pre-line; } /* garde les retours à la ligne pendant l'écriture */
+    .attente { visibility: hidden; }
+    .en-cours::after { content: "_"; }
+    /* Image d'accueil : recouvre toute la page jusqu'au clic */
+    #accueil {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background-color: white;
+      cursor: pointer;
+    }
+    #choix2 { background-color: black; }
+
+    /* Case où elle tape sa réponse */
+    input {
+      font: inherit;
+      color: inherit;
+      background: black;
+      border: 1px solid currentColor;
+      padding: 8px;
+      margin: 8px 4px;
+      caret-color: limegreen;
+    }
+    input:focus { outline: 2px solid limegreen; }
+    .secoue { animation: secoue 0.4s; }
+
+    /* Chrono des défis, en haut à droite de l'écran */
+    #chrono {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1;
+      padding: 8px 12px;
+      border: 1px solid currentColor;
+      background: black;
+      font-size: 24px;
+    }
+    #chrono.urgent { animation: clignote 1s steps(1) infinite; }
+    @keyframes clignote { 50% { opacity: 0.3; } }
+
+    /* Quatrième défi : caméra et photos */
+    #video {
+      display: block;
+      width: 100%;
+      max-width: 480px;
+      margin: 8px 4px;
+      border: 1px solid currentColor;
+      transform: scaleX(-1); /* effet miroir, plus naturel pour se voir */
+    }
+    #video[hidden] { display: none; }
+    #video.flash { animation: flash 0.4s; }
+    @keyframes flash { from { filter: brightness(4); } }
+    #galerie { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 4px; }
+    #galerie figure { margin: 0; text-align: center; }
+    #galerie img { display: block; width: 140px; border: 1px solid currentColor; }
+
+    /* Troisième défi : zone où le cœur se déplace */
+    #zone-coeur {
+      position: relative;
+      height: 320px;
+      margin: 8px 4px;
+      border: 1px solid currentColor;
+    }
+    #coeur {
+      position: absolute;
+      margin: 0;
+      padding: 4px 10px;
+      border: none;
+      font-size: 32px;
+      line-height: 1;
+    }
+    @keyframes secoue {
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    /* Fenêtre façon Windows XP */
+    #popup {
+      width: 340px;
+      max-width: 90vw;
+      padding: 0;
+      border: 3px solid #0054e3;
+      border-top: none;
+      border-radius: 8px 8px 0 0;
+      background: #ece9d8;
+      color: black;
+      font: 13px Tahoma, Verdana, sans-serif;
+      box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.6);
+    }
+    #popup form { margin: 0; }
+    #popup .titre {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 4px 4px 8px;
+      background: linear-gradient(#0997ff, #0053ee 12%, #0050ee 60%, #0066ff 90%, #003dd7);
+      color: white;
+      font-weight: bold;
+      text-shadow: 1px 1px 1px #0f1089;
+    }
+    #popup .message { display: flex; align-items: center; gap: 14px; padding: 20px 16px 12px; }
+    #popup .erreur {
+      flex: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ff8a70, #d8200c 65%);
+      color: white;
+      font: bold 24px/34px Arial, sans-serif;
+      text-align: center;
+    }
+    #popup .actions { padding: 4px 0 14px; text-align: center; }
+    #popup button { margin: 0; font: inherit; color: black; }
+    #popup .ok {
+      min-width: 76px;
+      padding: 4px 12px;
+      border: 1px solid #003c74;
+      border-radius: 3px;
+      background: linear-gradient(white, #ecebe5 85%, #d8d0c4);
+    }
+    #popup .fermer {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: 1px solid white;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #f0a08a, #e04b22 45%, #b8290a);
+      color: white;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <!-- Mets ici le nom de ton image (dans le même dossier que cette page) -->
+  <img id="accueil" src="presentation1.png" alt="Clique ici pour entrer">
+
+  <!-- Chrono des défis : apparaît au premier défi, se fige sur la page finale -->
+  <div id="chrono" role="timer" aria-label="Temps restant" hidden></div>
+ 
+  <!-- Page des choix -->
+  <section id="page-choix">
+  <h1>Je t'ai eue, Quitterie la Loseuse</h1>
+  
+  <p>Tu es tombée dans le panneau !</p>
+    <p>Muahahahahahahahahahahahahahahahahahahaha !!!!!<br>Tu pensais pouvoir me battre ??</p>
+    <p>Moi, ton pire cauchemar et accessoirement le créateur de ce jeu de la mort (site internet), je te défie !!!</p>
+  <p>Mon stratagème est infaillible ! J'ai désormais réussi à hacker ton ordinateur et à accéder à toutes tes données.</p>
+  <p>Je te pose donc un ultimatum !</p>
+   <p>Choix 1 : </p>
+   <p>Tu acceptes de devenir ma valentine</p>
+   <p>Choix 2 : </p>
+    <p>Tu refuses et je détruis ton ordinateur et toutes tes données</p>
+    <p>et en plus je dirai à ta mère que tu n'aimes pas son hachis de canard (alors qu'il est tout à fait délicieux)</p>
+    <p>et pour finir je kidnappe Rumba pour la donner à un restaurant chinois</p>
+ 
+  <button onclick="afficher('page-confirmation')">Choix 1</button>
+  <button id="choix2">Choix 2</button>
+  </section>
+
+  <!-- Page affichée après le choix 1 -->
+  <section id="page-confirmation" hidden>
+    <p>Es-tu sûre de ta décision, Quitterie ?</p>
+    <button onclick="afficher('page-oui')">Oui</button>
+    <button id="non" onclick="ajouterOui()">Non</button>
+  </section>
+
+    <!-- Page affichée quand elle clique sur « Oui » -->
+  <section id="page-oui" hidden>
+    <h1>Bon choix, Quitterie !</h1>
+    <p>cependant même si tu acceptes, je ne suis pas un homme facile...</p>
+    <p>Pour devenir ma valentine et mon amoureuse pro max plus ultra, tu devras passer par plusieurs épreuves...</p>
+    <p>Si tu les rates tu sais ce qui arriveras a Rumba.</p>
+    <p>Muahahahahahahahahahahahahahaha !!!!!!</p>
+    <p>Tu as <span class="temps-total"></span> pour réussir tous les défis. Dès que tu cliques sur « Oui », le chrono démarre !</p>
+    <p></p>
+    <p></p>
+    <p>Tu es prête?</p>
+    <button onclick="afficher('défi_1')">Oui</button>
+  </section>
+
+  <section id="défi_1" hidden>
+   <h1>Premier défi !</h1>
+    <p>Tu dois maintenant résoudre un énigme pour sauver Rumba.</p>
+    <p>Qu'esssssssst ce qui est jaune ?????</p>
+    <p>et ????</p>
+    <p>qui attend????...</p>
+    <button onclick="afficher('défi_2')">Réponse : le citron</button>
+  </section>
+
+  <!-- Deuxième défi : elle doit taper la réponse au clavier -->
+  <section id="défi_2" hidden>
+    <h1>Deuxième défi !</h1>
+    <p>Cette fois, pas de bouton pour t'aider. Tu dois écrire la réponse toi-même !</p>
+    <p>Quel est le nom de l'otage que je détiens ?</p>
+    <form id="form-reponse" autocomplete="off">
+      <input id="reponse" type="text" aria-label="Ta réponse">
+      <button>Valider</button>
+    </form>
+    <p id="message-reponse"></p>
+  </section>
+
+  <!-- Troisième défi : attraper le cœur qui se déplace avant la fin du temps -->
+  <section id="défi_3" hidden>
+    <h1>Troisième défi !</h1>
+    <p>Rumba est presque libre... mais tu n'en as pas encore fini avec moi.</p>
+    <p>Attrape le cœur 15 fois en 15 secondes. À chaque fois que tu le touches, il s'enfuit ailleurs !</p>
+    <button id="demarrer">Commencer</button>
+    <p id="statut-coeur"></p>
+    <div id="zone-coeur" hidden><button id="coeur" aria-label="Cœur">❤</button></div>
+  </section>
+
+  <!-- Quatrième défi : poser devant la caméra avec des objets de l'appartement -->
+  <section id="défi_4" hidden>
+    <h1>Quatrième et dernier défi !</h1>
+    <p>Pour me prouver que tu es digne d'être ma valentine, tu vas devoir fouiller ton appartement !</p>
+    <p>Place-toi devant ta caméra avec chaque objet que je te demande, puis clique sur « Photo ! ».</p>
+    <p>(Les photos restent sur ton ordinateur, promis… muahahaha)</p>
+    <button id="allumer-camera">Allumer la caméra</button>
+    <p id="message-camera" class="sans-ecriture"></p>
+    <!-- class="sans-ecriture" : ce bloc n'est pas écrit lettre par lettre -->
+    <div id="bloc-camera" class="sans-ecriture" hidden>
+      <p id="objet-demande"></p>
+      <video id="video" autoplay playsinline muted></video>
+      <button id="photo">📸 Photo !</button>
+      <div id="galerie"></div>
+    </div>
+  </section>
+
+  <!-- Page affichée quand le chrono arrive à zéro -->
+  <section id="page-perdu" hidden>
+    <h1>Temps écoulé !</h1>
+    <p>Trop lente, Quitterie la Loseuse !</p>
+    <p>Rumba est déjà dans la cuisine du restaurant chinois…</p>
+    <p>Mais comme je suis un homme généreux, je t'accorde une seconde chance.</p>
+    <button onclick="recommencer()">Recommencer</button>
+  </section>
+
+  <!-- Page finale -->
+  <section id="page-finale" hidden>
+    <h1>Bravo tu es vraiment la Dragonne que tu penses être !!</h1>
+    <p>Tu es officiellement ma valentine ❤</p>
+    <p>Ton ordinateur, tes données et Rumba sont sains et saufs… pour l'instant.</p>
+    <p>Et ta mère ne saura jamais rien pour le hachis de canard.</p>
+  </section>
+
+
+
+
+  <!-- Fenêtre affichée quand le temps est écoulé -->
+  <dialog id="popup" aria-labelledby="popup-titre">
+    <form method="dialog">
+      <div class="titre"><span id="popup-titre">Erreur</span><button class="fermer" aria-label="Fermer">X</button></div>
+      <div class="message"><span class="erreur" aria-hidden="true">X</span><span>Trop tard, muhahahah !!!</span></div>
+      <div class="actions"><button class="ok" autofocus>OK</button></div>
+    </form>
+  </dialog>
+
+  <script>
+    // Écrit le texte de chaque élément lettre par lettre, l'un après l'autre
+    const VITESSE = 70; // millisecondes entre deux lettres
+    const pause = ms => new Promise(fin => setTimeout(fin, ms));
+
+    async function ecrire(page) {
+      const elements = [...page.querySelectorAll('h1, p, a, button, input')]
+        .filter(el => !el.closest('.sans-ecriture'));
+      const textes = elements.map(el => el.innerText);
+      elements.forEach(el => el.classList.add('attente'));
+
+      for (let i = 0; i < elements.length; i++) {
+        const el = elements[i];
+        el.textContent = '';
+        el.classList.replace('attente', 'en-cours');
+        for (const lettre of textes[i]) {
+          el.textContent += lettre;
+          await pause(VITESSE);
+        }
+        el.classList.remove('en-cours');
+      }
+    }
+
+    const DELAI = 60000; // temps pour choisir, en millisecondes (60000 = 1 minute)
+    let minuteur;
+
+    // Affiche une page et cache les autres ; le texte ne s'écrit que la première fois
+    async function afficher(id) {
+      clearTimeout(minuteur);
+      document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
+      if (id.startsWith(PREFIXE_DEFI) && !chronoEnMarche()) lancerChrono();
+      if (id === PAGE_FINALE) figerChrono();
+      const page = document.getElementById(id);
+      if (page.dataset.ecrite) {
+        page.scrollIntoView({ block: 'end' });
+      } else {
+        page.dataset.ecrite = 'oui';
+        window.scrollTo(0, 0);
+        await ecrire(page);
+      }
+      page.querySelector('input')?.focus(); // pour qu'elle puisse taper directement
+      // Le temps pour choisir démarre une fois le texte entièrement écrit
+      if (id === 'page-choix' && !page.hidden) {
+        clearTimeout(minuteur);
+        minuteur = setTimeout(() => document.getElementById('popup').showModal(), DELAI);
+      }
+    }
+
+    // ===== Chrono des défis =====
+    // Toute section dont l'id commence par PREFIXE_DEFI est un défi chronométré :
+    // pour ajouter un défi, il suffit de créer une section <section id="défi_4" hidden>.
+    // Le chrono démarre au premier défi affiché et se fige en arrivant sur PAGE_FINALE.
+    const TEMPS_TOTAL = 5 * 60 * 1000; // temps pour finir tous les défis, en millisecondes (5 minutes)
+    const ALERTE = 30 * 1000;          // le chrono clignote quand il reste moins de 30 secondes
+    const PREFIXE_DEFI = 'défi';
+    const PAGE_FINALE = 'page-finale';
+    const PAGE_PERDU = 'page-perdu';
+
+    // Chaque défi ajoute ici une fonction qui le remet à zéro (appelée si le temps est écoulé)
+    const reinitialisations = [];
+
+    const affichageChrono = document.getElementById('chrono');
+    let finChrono, intervalleChrono = null;
+
+    const chronoEnMarche = () => intervalleChrono !== null;
+
+    function formaterTemps(ms) {
+      const secondes = Math.ceil(ms / 1000);
+      const mm = String(Math.floor(secondes / 60)).padStart(2, '0');
+      const ss = String(secondes % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function majChrono() {
+      const reste = Math.max(0, finChrono - Date.now());
+      affichageChrono.textContent = '⏱ ' + formaterTemps(reste);
+      affichageChrono.classList.toggle('urgent', reste <= ALERTE);
+      if (reste === 0) tempsEcoule();
+    }
+
+    function lancerChrono() {
+      finChrono = Date.now() + TEMPS_TOTAL;
+      affichageChrono.hidden = false;
+      intervalleChrono = setInterval(majChrono, 200);
+      majChrono();
+    }
+
+    function figerChrono() {
+      clearInterval(intervalleChrono);
+      intervalleChrono = null;
+      affichageChrono.classList.remove('urgent');
+    }
+
+    function tempsEcoule() {
+      figerChrono();
+      reinitialisations.forEach(remettreAZero => remettreAZero());
+      afficher(PAGE_PERDU);
+    }
+
+    // Repart du premier défi avec le chrono plein
+    function recommencer() {
+      afficher(document.querySelector(`section[id^="${PREFIXE_DEFI}"]`).id);
+    }
+
+    // Écrit la durée totale dans le texte de la page (ex. « 3 minutes »)
+    function texteDuree(ms) {
+      const minutes = Math.floor(ms / 60000);
+      const secondes = Math.round(ms / 1000) % 60;
+      const morceaux = [];
+      if (minutes) morceaux.push(`${minutes} minute${minutes > 1 ? 's' : ''}`);
+      if (secondes) morceaux.push(`${secondes} seconde${secondes > 1 ? 's' : ''}`);
+      return morceaux.join(' et ');
+    }
+    document.querySelectorAll('.temps-total').forEach(el => el.textContent = texteDuree(TEMPS_TOTAL));
+
+    // Le bouton « Choix 2 » s'enfuit quand on s'en approche
+    const choix2 = document.getElementById('choix2');
+
+    function fuir(x, y) {
+      const { width, height } = choix2.getBoundingClientRect();
+      const choix1 = choix2.previousElementSibling.getBoundingClientRect();
+      const maxX = Math.max(0, document.documentElement.clientWidth - width - 20);
+      const maxY = Math.max(0, window.innerHeight - height - 20);
+      let gauche, haut, essais = 0, mauvais;
+      do {
+        gauche = Math.random() * maxX;
+        haut = Math.random() * maxY;
+        const tropPres = Math.hypot(gauche + width / 2 - x, haut + height / 2 - y) < 200;
+        const surChoix1 = gauche < choix1.right + 20 && gauche + width > choix1.left - 20
+          && haut < choix1.bottom + 20 && haut + height > choix1.top - 20;
+        mauvais = tropPres || surChoix1;
+      } while (mauvais && ++essais < 100);
+      Object.assign(choix2.style, { position: 'fixed', margin: '0', left: gauche + 'px', top: haut + 'px' });
+    }
+
+    function surveiller(e) {
+      const r = choix2.getBoundingClientRect();
+      if (!r.width || choix2.classList.contains('attente')) return;
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      if (Math.hypot(dx, dy) < 40) fuir(e.clientX, e.clientY);
+    }
+    document.addEventListener('pointermove', surveiller);
+    document.addEventListener('pointerdown', surveiller); // écrans tactiles
+    window.addEventListener('resize', () => choix2.removeAttribute('style'));
+
+    // Chaque clic sur « Non » ajoute un bouton « Oui » quelque part sur l'écran
+    function ajouterOui() {
+      const non = document.getElementById('non');
+      const oui = non.previousElementSibling.cloneNode(true); // copie du premier « Oui »
+      oui.style.position = 'fixed';
+      oui.style.margin = '0';
+      oui.style.backgroundColor = 'black';
+      non.parentElement.append(oui);
+
+      const n = non.getBoundingClientRect();
+      const { width, height } = oui.getBoundingClientRect();
+      let r, essais = 0;
+      do { // on évite de recouvrir le bouton « Non »
+        oui.style.left = `calc((100vw - ${width + 20}px) * ${Math.random()})`;
+        oui.style.top = `calc((100vh - ${height + 20}px) * ${Math.random()})`;
+        r = oui.getBoundingClientRect();
+      } while (r.left < n.right + 10 && r.right > n.left - 10
+        && r.top < n.bottom + 10 && r.bottom > n.top - 10 && ++essais < 100);
+    }
+
+    // Deuxième défi : vérifie la réponse tapée au clavier
+    const BONNES_REPONSES = ['rumba']; // en minuscules, sans accents
+    const MESSAGES_ERREUR = [
+      'Mauvaise réponse ! Rumba commence à trembler…',
+      'Toujours pas ! Le restaurant chinois prépare les baguettes…',
+      'Encore raté ! Rumba compte sur toi, Quitterie !',
+    ];
+    let erreurs = 0;
+
+    reinitialisations.push(() => {
+      erreurs = 0;
+      document.getElementById('reponse').value = '';
+      document.getElementById('message-reponse').textContent = '';
+    });
+
+    // Met en minuscules et enlève les accents et les espaces autour
+    const simplifier = texte => texte.trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    document.getElementById('form-reponse').addEventListener('submit', e => {
+      e.preventDefault();
+      const champ = document.getElementById('reponse');
+      const message = document.getElementById('message-reponse');
+      if (BONNES_REPONSES.includes(simplifier(champ.value))) {
+        afficher('défi_3');
+        return;
+      }
+      if (!champ.value.trim()) return;
+      message.textContent = MESSAGES_ERREUR[erreurs++ % MESSAGES_ERREUR.length];
+      champ.value = '';
+      champ.classList.remove('secoue');
+      void champ.offsetWidth; // relance l'animation
+      champ.classList.add('secoue');
+      champ.focus();
+    });
+
+    // Troisième défi : attraper le cœur CIBLE fois en DUREE millisecondes
+    const CIBLE = 15;
+    const DUREE = 15000;
+    const zone = document.getElementById('zone-coeur');
+    const coeur = document.getElementById('coeur');
+    const statut = document.getElementById('statut-coeur');
+    const demarrer = document.getElementById('demarrer');
+    let attrapes, finDuTemps, chrono;
+
+    reinitialisations.push(() => {
+      clearInterval(chrono);
+      zone.hidden = true;
+      statut.textContent = '';
+      demarrer.textContent = 'Commencer';
+      demarrer.hidden = false;
+    });
+
+    function deplacerCoeur() {
+      coeur.style.left = Math.random() * (zone.clientWidth - coeur.offsetWidth) + 'px';
+      coeur.style.top = Math.random() * (zone.clientHeight - coeur.offsetHeight) + 'px';
+    }
+
+    function majStatut() {
+      const reste = Math.max(0, finDuTemps - Date.now()) / 1000;
+      statut.textContent = `❤ ${attrapes} / ${CIBLE}   ⏱ ${reste.toFixed(1).replace('.', ',')} s`;
+    }
+
+    demarrer.addEventListener('click', () => {
+      attrapes = 0;
+      finDuTemps = Date.now() + DUREE;
+      demarrer.hidden = true;
+      zone.hidden = false;
+      deplacerCoeur();
+      majStatut();
+      chrono = setInterval(() => {
+        majStatut();
+        if (Date.now() < finDuTemps) return;
+        clearInterval(chrono);
+        zone.hidden = true;
+        statut.textContent = `Trop lente ! Tu n'as attrapé que ${attrapes} cœur${attrapes > 1 ? 's' : ''} sur ${CIBLE}. Rumba fait déjà ses valises pour le restaurant chinois…`;
+        demarrer.textContent = 'Réessayer';
+        demarrer.hidden = false;
+      }, 100);
+    });
+
+    coeur.addEventListener('click', () => {
+      attrapes++;
+      if (attrapes >= CIBLE) {
+        clearInterval(chrono);
+        afficher('défi_4');
+        return;
+      }
+      deplacerCoeur();
+      majStatut();
+    });
+
+    // Quatrième défi : une photo par objet devant la caméra
+    const OBJETS = ['une chaussette', 'une poêle', 'un stylo', 'une cuillère', 'un coussin'];
+    const defi4 = document.getElementById('défi_4');
+    const allumerCamera = document.getElementById('allumer-camera');
+    const messageCamera = document.getElementById('message-camera');
+    const blocCamera = document.getElementById('bloc-camera');
+    const objetDemande = document.getElementById('objet-demande');
+    const video = document.getElementById('video');
+    const boutonPhoto = document.getElementById('photo');
+    const galerie = document.getElementById('galerie');
+    let flux = null, objetActuel = 0;
+
+    function eteindreCamera() {
+      flux?.getTracks().forEach(piste => piste.stop());
+      flux = null;
+      video.srcObject = null;
+    }
+
+    function majObjet() {
+      objetDemande.textContent = `Objet ${objetActuel + 1} / ${OBJETS.length} : montre-moi ${OBJETS[objetActuel]} !`;
+    }
+
+    reinitialisations.push(() => {
+      eteindreCamera();
+      objetActuel = 0;
+      galerie.replaceChildren();
+      blocCamera.hidden = true;
+      video.hidden = false;
+      boutonPhoto.hidden = false;
+      messageCamera.textContent = '';
+      allumerCamera.textContent = 'Allumer la caméra';
+      allumerCamera.hidden = false;
+    });
+
+    allumerCamera.addEventListener('click', async () => {
+      messageCamera.textContent = '';
+      try {
+        flux = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } catch {
+        messageCamera.textContent = "Je n'arrive pas à accéder à ta caméra ! Autorise-la (en haut de la fenêtre), puis réessaie… Rumba compte sur toi.";
+        allumerCamera.textContent = 'Réessayer';
+        return;
+      }
+      if (defi4.hidden) { eteindreCamera(); return; } // le temps s'est écoulé entre-temps
+      video.srcObject = flux;
+      allumerCamera.hidden = true;
+      blocCamera.hidden = false;
+      majObjet();
+    });
+
+    boutonPhoto.addEventListener('click', () => {
+      if (!video.videoWidth) return; // la caméra n'est pas encore prête
+
+      // Prend la photo (en miroir, comme ce qu'elle voit à l'écran)
+      const toile = document.createElement('canvas');
+      toile.width = video.videoWidth;
+      toile.height = video.videoHeight;
+      const ctx = toile.getContext('2d');
+      ctx.translate(toile.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0);
+
+      const figure = document.createElement('figure');
+      const image = document.createElement('img');
+      const legende = document.createElement('figcaption');
+      image.src = toile.toDataURL('image/jpeg', 0.8);
+      image.alt = OBJETS[objetActuel];
+      legende.textContent = OBJETS[objetActuel];
+      figure.append(image, legende);
+      galerie.append(figure);
+
+      video.classList.remove('flash');
+      void video.offsetWidth; // relance l'animation
+      video.classList.add('flash');
+
+      objetActuel++;
+      if (objetActuel < OBJETS.length) {
+        majObjet();
+        return;
+      }
+      // Tous les objets sont trouvés
+      objetDemande.textContent = 'Parfait ! Tu as tout trouvé !';
+      boutonPhoto.hidden = true;
+      video.hidden = true;
+      eteindreCamera();
+      setTimeout(() => { if (!defi4.hidden) afficher(PAGE_FINALE); }, 2500);
+    });
+
+    // Au clic sur l'image : plein écran, puis la page s'affiche et s'écrit
+    const accueil = document.getElementById('accueil');
+    accueil.addEventListener('click', () => {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+      accueil.remove();
+      afficher('page-choix');
+    }, { once: true });
+  </script>
+</body>
+</html>
